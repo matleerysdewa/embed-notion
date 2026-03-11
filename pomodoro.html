@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🍅 Pixel Pomodoro</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+  :root {
+    --bg: #1a0a2e;
+    --panel: #2d1b4e;
+    --panel2: #3d2560;
+    --red: #ff4d6d;
+    --red2: #c9184a;
+    --green: #52b788;
+    --yellow: #ffd60a;
+    --cyan: #48cae4;
+    --white: #f8edeb;
+    --gray: #9d8fa0;
+    --pixel: 4px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    font-family: 'Press Start 2P', monospace;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Pixel stars background */
+  .stars {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+  }
+  .star {
+    position: absolute;
+    background: var(--white);
+    image-rendering: pixelated;
+    animation: twinkle 2s infinite;
+  }
+  @keyframes twinkle {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.2; }
+  }
+
+  /* Main container */
+  .container {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 16px;
+  }
+
+  /* Title */
+  .title {
+    color: var(--red);
+    font-size: 14px;
+    text-shadow: 3px 3px 0 var(--red2), 0 0 20px rgba(255,77,109,0.5);
+    letter-spacing: 2px;
+    animation: titleBob 1.5s ease-in-out infinite;
+  }
+  @keyframes titleBob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+  }
+
+  /* Pixel Tomato character */
+  .tomato-wrap {
+    position: relative;
+    cursor: pointer;
+  }
+  .tomato {
+    image-rendering: pixelated;
+    width: 80px;
+    height: 80px;
+    transition: transform 0.1s;
+  }
+  .tomato-wrap:active .tomato { transform: scale(0.9); }
+
+  canvas#tomato-canvas {
+    image-rendering: pixelated;
+  }
+
+  /* Mode tabs */
+  .tabs {
+    display: flex;
+    gap: 0;
+    border: var(--pixel) solid var(--panel2);
+  }
+  .tab {
+    background: var(--panel);
+    color: var(--gray);
+    font-family: 'Press Start 2P', monospace;
+    font-size: 7px;
+    padding: 8px 10px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.1s;
+    border-right: var(--pixel) solid var(--panel2);
+    position: relative;
+  }
+  .tab:last-child { border-right: none; }
+  .tab:hover { background: var(--panel2); color: var(--white); }
+  .tab.active {
+    background: var(--red);
+    color: var(--white);
+    text-shadow: 1px 1px 0 var(--red2);
+  }
+  .tab.active::after {
+    content: '';
+    position: absolute;
+    bottom: -6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 8px;
+    height: 4px;
+    background: var(--red);
+  }
+
+  /* Timer panel */
+  .timer-panel {
+    background: var(--panel);
+    border: var(--pixel) solid var(--panel2);
+    box-shadow: var(--pixel) var(--pixel) 0 #0f0620,
+                inset var(--pixel) var(--pixel) 0 rgba(255,255,255,0.05);
+    padding: 24px 32px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    position: relative;
+    min-width: 280px;
+  }
+
+  /* Pixel corner decorations */
+  .timer-panel::before, .timer-panel::after {
+    content: '';
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    background: var(--yellow);
+  }
+  .timer-panel::before { top: -4px; left: -4px; }
+  .timer-panel::after { bottom: -4px; right: -4px; }
+
+  /* Time display */
+  .time-display {
+    font-size: 36px;
+    color: var(--white);
+    text-shadow: 4px 4px 0 rgba(0,0,0,0.5);
+    letter-spacing: 4px;
+    line-height: 1;
+    position: relative;
+  }
+  .time-display.pulse {
+    animation: timePulse 1s ease-in-out infinite;
+  }
+  @keyframes timePulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.7; }
+  }
+  .time-display .colon {
+    animation: colonBlink 1s step-end infinite;
+  }
+  @keyframes colonBlink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+
+  /* Progress bar - pixel style */
+  .progress-wrap {
+    width: 100%;
+    height: 16px;
+    background: var(--bg);
+    border: var(--pixel) solid var(--panel2);
+    position: relative;
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    background: repeating-linear-gradient(
+      90deg,
+      var(--red) 0px,
+      var(--red) 12px,
+      var(--red2) 12px,
+      var(--red2) 16px
+    );
+    transition: width 0.5s steps(20);
+    position: relative;
+  }
+  .progress-bar.green {
+    background: repeating-linear-gradient(
+      90deg,
+      var(--green) 0px,
+      var(--green) 12px,
+      #3d9970 12px,
+      #3d9970 16px
+    );
+  }
+  .progress-bar.cyan {
+    background: repeating-linear-gradient(
+      90deg,
+      var(--cyan) 0px,
+      var(--cyan) 12px,
+      #0096c7 12px,
+      #0096c7 16px
+    );
+  }
+  /* Pixel shimmer on progress */
+  .progress-bar::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 8px;
+    height: 100%;
+    background: rgba(255,255,255,0.4);
+    animation: shimmer 0.8s linear infinite;
+  }
+  @keyframes shimmer {
+    0% { left: -8px; }
+    100% { left: 100%; }
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    cursor: pointer;
+    border: none;
+    position: relative;
+    transition: transform 0.1s;
+    padding: 10px 16px;
+    text-transform: uppercase;
+  }
+  .btn:active { transform: translateY(3px); }
+  .btn:active::after { height: 0 !important; top: 3px; }
+
+  .btn::after {
+    content: '';
+    position: absolute;
+    bottom: -4px;
+    left: 0;
+    width: 100%;
+    height: 4px;
+    transition: height 0.1s, top 0.1s;
+  }
+
+  .btn-start {
+    background: var(--red);
+    color: var(--white);
+    text-shadow: 1px 1px 0 var(--red2);
+    font-size: 10px;
+    padding: 12px 24px;
+  }
+  .btn-start::after { background: var(--red2); }
+  .btn-start:hover { background: #ff6b87; }
+
+  .btn-reset {
+    background: var(--panel2);
+    color: var(--gray);
+  }
+  .btn-reset::after { background: #1a0e2e; }
+  .btn-reset:hover { color: var(--white); }
+
+  .btn-skip {
+    background: var(--yellow);
+    color: #1a0a2e;
+  }
+  .btn-skip::after { background: #cc9900; }
+
+  /* Session dots */
+  .sessions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .session-label {
+    color: var(--gray);
+    font-size: 6px;
+    margin-right: 4px;
+  }
+  .dot {
+    width: 12px;
+    height: 12px;
+    background: var(--panel2);
+    border: 2px solid var(--gray);
+    image-rendering: pixelated;
+    position: relative;
+    transition: all 0.3s;
+  }
+  .dot.done {
+    background: var(--red);
+    border-color: var(--red2);
+    animation: dotPop 0.3s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+  }
+  @keyframes dotPop {
+    0% { transform: scale(0); }
+    70% { transform: scale(1.3); }
+    100% { transform: scale(1); }
+  }
+
+  /* Pixel message */
+  .message {
+    color: var(--yellow);
+    font-size: 7px;
+    text-align: center;
+    min-height: 14px;
+    text-shadow: 1px 1px 0 rgba(0,0,0,0.5);
+    animation: msgFade 0.5s ease;
+  }
+  @keyframes msgFade {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Pixel notification */
+  .notif {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-100px);
+    background: var(--yellow);
+    color: #1a0a2e;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    padding: 12px 20px;
+    border: var(--pixel) solid #cc9900;
+    box-shadow: var(--pixel) var(--pixel) 0 rgba(0,0,0,0.5);
+    transition: transform 0.3s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+    z-index: 100;
+    white-space: nowrap;
+  }
+  .notif.show { transform: translateX(-50%) translateY(0); }
+
+  /* Pixel art sprite - tomato */
+  #tomato-sprite {
+    image-rendering: pixelated;
+    display: block;
+  }
+
+  /* Sound indicator */
+  .sound-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: none;
+    border: none;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: 'Press Start 2P', monospace;
+    color: var(--gray);
+    padding: 4px;
+    line-height: 1;
+  }
+  .sound-btn:hover { color: var(--white); }
+
+  /* Floating pixel particles on completion */
+  .particle {
+    position: fixed;
+    width: 8px;
+    height: 8px;
+    pointer-events: none;
+    z-index: 200;
+    animation: particleFall 1.5s ease-out forwards;
+  }
+  @keyframes particleFall {
+    0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(200px) rotate(720deg); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="stars" id="stars"></div>
+
+<div class="notif" id="notif">⏰ WAKTU HABIS!</div>
+
+<div class="container">
+  <div class="title">🍅 PIXEL POMODORO</div>
+
+  <!-- Pixel Tomato Sprite -->
+  <div class="tomato-wrap" onclick="animateTomato()" title="Klik aku!">
+    <canvas id="tomato-sprite" width="80" height="80"></canvas>
+  </div>
+
+  <!-- Mode Tabs -->
+  <div class="tabs">
+    <button class="tab active" onclick="setMode('pomodoro')">🍅 FOKUS</button>
+    <button class="tab" onclick="setMode('short')">☕ PENDEK</button>
+    <button class="tab" onclick="setMode('long')">🛌 PANJANG</button>
+  </div>
+
+  <!-- Timer Panel -->
+  <div class="timer-panel">
+    <button class="sound-btn" id="soundBtn" onclick="toggleSound()">🔊</button>
+
+    <div class="time-display" id="timeDisplay">
+      <span id="minutes">25</span><span class="colon" id="colon">:</span><span id="seconds">00</span>
+    </div>
+
+    <div class="progress-wrap">
+      <div class="progress-bar" id="progressBar" style="width: 100%"></div>
+    </div>
+
+    <div class="message" id="message">✨ SIAP UNTUK FOKUS!</div>
+
+    <div class="controls">
+      <button class="btn btn-reset" onclick="resetTimer()">↺</button>
+      <button class="btn btn-start" id="startBtn" onclick="toggleTimer()">▶ MULAI</button>
+      <button class="btn btn-skip" onclick="skipSession()">⏭</button>
+    </div>
+
+    <div class="sessions">
+      <span class="session-label">SESI:</span>
+      <div class="dot" id="dot0"></div>
+      <div class="dot" id="dot1"></div>
+      <div class="dot" id="dot2"></div>
+      <div class="dot" id="dot3"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ===== PIXEL STARS =====
+  const starsEl = document.getElementById('stars');
+  for (let i = 0; i < 40; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    const size = [2, 4, 4, 6][Math.floor(Math.random() * 4)];
+    s.style.cssText = `
+      width:${size}px; height:${size}px;
+      left:${Math.random()*100}%;
+      top:${Math.random()*100}%;
+      animation-delay:${Math.random()*2}s;
+      animation-duration:${1.5 + Math.random()*2}s;
+    `;
+    starsEl.appendChild(s);
+  }
+
+  // ===== PIXEL TOMATO SPRITE =====
+  const canvas = document.getElementById('tomato-sprite');
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  function drawTomato(eyesClosed = false, frame = 0) {
+    ctx.clearRect(0, 0, 80, 80);
+    const p = 5; // pixel size
+    const draw = (x, y, color, w=1, h=1) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(x*p, y*p, w*p, h*p);
+    };
+
+    // Leaf
+    draw(6,1,'#2d6a4f'); draw(7,1,'#2d6a4f'); draw(8,1,'#52b788');
+    draw(5,2,'#52b788'); draw(6,2,'#52b788'); draw(7,2,'#52b788'); draw(8,2,'#52b788'); draw(9,2,'#2d6a4f');
+    draw(6,3,'#52b788'); draw(7,3,'#52b788');
+
+    // Tomato body
+    const red = '#ff4d6d', red2 = '#c9184a', red3 = '#ff8fa3';
+    draw(4,3,red,8,1);
+    draw(2,4,red,12,1); draw(2,4,red3,3,1);
+    draw(2,5,red,12,1); draw(2,5,red3,2,1);
+    draw(2,6,red,12,1); draw(2,6,red3,2,1);
+    draw(2,7,red,12,1);
+    draw(2,8,red,12,1); draw(12,8,red2,2,1);
+    draw(3,9,red,10,1); draw(11,9,red2,2,1);
+    draw(4,10,red,8,1); draw(10,10,red2,2,1);
+    draw(5,11,red2,2,1); draw(9,11,red2,2,1); draw(5,11,'#ff6b87',4,1);
+
+    // Eyes
+    if (!eyesClosed) {
+      draw(5,6,'#1a0a2e',2,2); draw(9,6,'#1a0a2e',2,2);
+      draw(5,6,'#fff',1,1); draw(9,6,'#fff',1,1);
+    } else {
+      // Closed eyes (happy)
+      draw(5,7,'#1a0a2e',2,1); draw(9,7,'#1a0a2e',2,1);
+    }
+
+    // Mouth
+    const mouthY = frame === 1 ? 9 : 9;
+    if (frame === 0) {
+      draw(6,mouthY,'#1a0a2e',1,1); draw(7,mouthY,'#1a0a2e',2,1); draw(9,mouthY,'#1a0a2e',1,1);
+    } else {
+      draw(5,9,'#1a0a2e',1,1); draw(6,9,'#1a0a2e',1,1);
+      draw(6,10,'#1a0a2e',4,1);
+      draw(9,9,'#1a0a2e',1,1); draw(10,9,'#1a0a2e',1,1);
+    }
+
+    // Cheeks
+    draw(3,8,'#ff8fa3',2,1); draw(11,8,'#ff8fa3',2,1);
+
+    // Sweat drop when running
+    if (frame === 2) {
+      draw(12,5,'#48cae4',2,1); draw(13,6,'#48cae4',1,1);
+    }
+  }
+
+  let tomatoAnim = 0;
+  let tomatoInterval = null;
+
+  function animateTomato() {
+    if (tomatoInterval) return;
+    let f = 0;
+    tomatoInterval = setInterval(() => {
+      drawTomato(f % 2 === 0, 1);
+      f++;
+      if (f > 6) {
+        clearInterval(tomatoInterval);
+        tomatoInterval = null;
+        drawTomato(false, isRunning ? 2 : 0);
+      }
+    }, 100);
+  }
+
+  drawTomato(false, 0);
+
+  // ===== TIMER LOGIC =====
+  const modes = {
+    pomodoro: { label: '🍅 FOKUS', time: 25 * 60, color: 'red' },
+    short:    { label: '☕ ISTIRAHAT PENDEK', time: 5 * 60, color: 'green' },
+    long:     { label: '🛌 ISTIRAHAT PANJANG', time: 15 * 60, color: 'cyan' }
+  };
+
+  const messages = {
+    pomodoro: ['✨ SIAP UNTUK FOKUS!', '🎮 LEVEL UP PRODUKTIVITAS!', '🔥 KAMU BISA!'],
+    short: ['☕ SANTAI DULU~', '🌸 NAPAS DULU YA!', '😌 RILEKS BENTAR!'],
+    long: ['🛌 ISTIRAHAT PANJANG!', '🎵 MUSIK SANTAI YUK!', '🌙 RECHARGE ENERGI!']
+  };
+
+  let currentMode = 'pomodoro';
+  let timeLeft = modes.pomodoro.time;
+  let totalTime = modes.pomodoro.time;
+  let isRunning = false;
+  let interval = null;
+  let sessions = 0;
+  let soundOn = true;
+
+  function setMode(mode) {
+    if (isRunning) return;
+    currentMode = mode;
+    timeLeft = modes[mode].time;
+    totalTime = modes[mode].time;
+    updateDisplay();
+    updateProgress();
+
+    document.querySelectorAll('.tab').forEach((t, i) => {
+      t.classList.toggle('active', ['pomodoro','short','long'][i] === mode);
+    });
+
+    const bar = document.getElementById('progressBar');
+    bar.className = 'progress-bar ' + (modes[mode].color === 'red' ? '' : modes[mode].color);
+
+    const msgs = messages[mode];
+    document.getElementById('message').textContent = msgs[Math.floor(Math.random() * msgs.length)];
+    drawTomato(false, 0);
+  }
+
+  function toggleTimer() {
+    if (isRunning) {
+      pauseTimer();
+    } else {
+      startTimer();
+    }
+  }
+
+  function startTimer() {
+    isRunning = true;
+    document.getElementById('startBtn').textContent = '⏸ PAUSE';
+    document.getElementById('timeDisplay').classList.add('pulse');
+    drawTomato(false, 2);
+    playClick();
+
+    interval = setInterval(() => {
+      timeLeft--;
+      updateDisplay();
+      updateProgress();
+
+      if (timeLeft <= 0) {
+        clearInterval(interval);
+        isRunning = false;
+        onComplete();
+      }
+    }, 1000);
+  }
+
+  function pauseTimer() {
+    isRunning = false;
+    clearInterval(interval);
+    document.getElementById('startBtn').textContent = '▶ LANJUT';
+    document.getElementById('timeDisplay').classList.remove('pulse');
+    drawTomato(false, 0);
+    document.getElementById('message').textContent = '⏸ DIJEDA...';
+  }
+
+  function resetTimer() {
+    clearInterval(interval);
+    isRunning = false;
+    timeLeft = modes[currentMode].time;
+    updateDisplay();
+    updateProgress();
+    document.getElementById('startBtn').textContent = '▶ MULAI';
+    document.getElementById('timeDisplay').classList.remove('pulse');
+    drawTomato(false, 0);
+    const msgs = messages[currentMode];
+    document.getElementById('message').textContent = msgs[0];
+  }
+
+  function skipSession() {
+    clearInterval(interval);
+    isRunning = false;
+    onComplete();
+  }
+
+  function onComplete() {
+    document.getElementById('startBtn').textContent = '▶ MULAI';
+    document.getElementById('timeDisplay').classList.remove('pulse');
+    drawTomato(true, 1);
+
+    if (currentMode === 'pomodoro') {
+      sessions = Math.min(sessions + 1, 4);
+      updateDots();
+      showNotif('🍅 FOKUS SELESAI! +1 TOMAT!');
+      document.getElementById('message').textContent = '🎉 KERJA BAGUS!';
+      spawnParticles();
+      playComplete();
+
+      // Auto switch to break
+      if (sessions % 4 === 0) {
+        setTimeout(() => setMode('long'), 1500);
+      } else {
+        setTimeout(() => setMode('short'), 1500);
+      }
+    } else {
+      showNotif('☕ ISTIRAHAT SELESAI!');
+      document.getElementById('message').textContent = '💪 SIAP FOKUS LAGI!';
+      playBreakEnd();
+      setTimeout(() => setMode('pomodoro'), 1500);
+    }
+  }
+
+  function updateDisplay() {
+    const m = Math.floor(timeLeft / 60);
+    const s = timeLeft % 60;
+    document.getElementById('minutes').textContent = String(m).padStart(2, '0');
+    document.getElementById('seconds').textContent = String(s).padStart(2, '0');
+  }
+
+  function updateProgress() {
+    const pct = (timeLeft / totalTime) * 100;
+    document.getElementById('progressBar').style.width = pct + '%';
+  }
+
+  function updateDots() {
+    for (let i = 0; i < 4; i++) {
+      document.getElementById('dot' + i).classList.toggle('done', i < sessions);
+    }
+  }
+
+  // ===== NOTIFICATIONS =====
+  function showNotif(text) {
+    const n = document.getElementById('notif');
+    n.textContent = text;
+    n.classList.add('show');
+    setTimeout(() => n.classList.remove('show'), 2500);
+  }
+
+  // ===== PARTICLES =====
+  function spawnParticles() {
+    const colors = ['#ff4d6d','#ffd60a','#52b788','#48cae4','#ff8fa3'];
+    for (let i = 0; i < 20; i++) {
+      const p = document.createElement('div');
+      p.className = 'particle';
+      p.style.cssText = `
+        left:${20 + Math.random() * 60}%;
+        top:${Math.random() * 40}%;
+        background:${colors[Math.floor(Math.random() * colors.length)]};
+        animation-delay:${Math.random() * 0.5}s;
+        animation-duration:${1 + Math.random()}s;
+      `;
+      document.body.appendChild(p);
+      setTimeout(() => p.remove(), 2000);
+    }
+  }
+
+  // ===== SOUND =====
+  let audioCtx = null;
+  function getAudioCtx() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    return audioCtx;
+  }
+
+  function beep(freq, dur, type='square', vol=0.15) {
+    if (!soundOn) return;
+    try {
+      const ctx = getAudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(vol, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + dur);
+    } catch(e) {}
+  }
+
+  function playClick() {
+    beep(440, 0.05, 'square', 0.1);
+    setTimeout(() => beep(880, 0.05, 'square', 0.1), 60);
+  }
+
+  function playComplete() {
+    const notes = [523, 659, 784, 1047];
+    notes.forEach((n, i) => setTimeout(() => beep(n, 0.2, 'square', 0.12), i * 150));
+  }
+
+  function playBreakEnd() {
+    beep(523, 0.15, 'square', 0.1);
+    setTimeout(() => beep(440, 0.15, 'square', 0.1), 200);
+    setTimeout(() => beep(392, 0.3, 'square', 0.1), 400);
+  }
+
+  function toggleSound() {
+    soundOn = !soundOn;
+    document.getElementById('soundBtn').textContent = soundOn ? '🔊' : '🔇';
+  }
+
+  // Blinking colon
+  setInterval(() => {
+    if (!isRunning) {
+      const c = document.getElementById('colon');
+      c.style.opacity = c.style.opacity === '0' ? '1' : '0';
+    }
+  }, 500);
+</script>
+</body>
+</html>
